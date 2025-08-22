@@ -1,61 +1,32 @@
-//
-//  ContentView.swift
-//  DiceRollerMobile
-//
-//  Created by Kojo  on 8/22/25.
-//
-
 import SwiftUI
-import SwiftData
+import Combine
+import Foundation
+
 
 struct ContentView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var items: [Item]
+    @StateObject private var router = AppRouter()
+    @StateObject private var api = ApiClient.shared
+    @StateObject private var playerStore = PlayerStore()
 
     var body: some View {
-        NavigationSplitView {
-            List {
-                ForEach(items) { item in
-                    NavigationLink {
-                        Text("Item at \(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))")
-                    } label: {
-                        Text(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))
+        NavigationStack(path: $router.path) {
+            StartView()
+                .environmentObject(router)
+                .environmentObject(api)
+                .environmentObject(playerStore)
+                .navigationDestination(for: Route.self) { route in
+                    switch route {
+                    case .join(let role, let code):
+                        JoinFormView(role: role, code: code)
+                            .environmentObject(router)
+                            .environmentObject(api)
+                            .environmentObject(playerStore)
                     }
                 }
-                .onDelete(perform: deleteItems)
-            }
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    EditButton()
-                }
-                ToolbarItem {
-                    Button(action: addItem) {
-                        Label("Add Item", systemImage: "plus")
-                    }
-                }
-            }
-        } detail: {
-            Text("Select an item")
-        }
-    }
-
-    private func addItem() {
-        withAnimation {
-            let newItem = Item(timestamp: Date())
-            modelContext.insert(newItem)
-        }
-    }
-
-    private func deleteItems(offsets: IndexSet) {
-        withAnimation {
-            for index in offsets {
-                modelContext.delete(items[index])
-            }
         }
     }
 }
 
 #Preview {
     ContentView()
-        .modelContainer(for: Item.self, inMemory: true)
 }
