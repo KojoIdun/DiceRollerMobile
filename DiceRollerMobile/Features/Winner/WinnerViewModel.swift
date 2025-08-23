@@ -6,7 +6,11 @@ import Combine
 final class WinnerViewModel: ObservableObject {
 
     /// Raw scores as sent by the server at GameOver.
-    @Published var scores: [WSScoreLine] = []
+    @Published var scores: [WSScoreLine]
+
+    init(initialScores: [WSScoreLine] = []) {
+        self.scores = initialScores.sorted { $0.total > $1.total }
+    }
 
     /// Convenience: tuples for simple lists (id, name, total), already ranked DESC.
     var rankedTuples: [(UUID, String, Int)] {

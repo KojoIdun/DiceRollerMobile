@@ -70,7 +70,7 @@ struct LobbyWaitView: View {
                 if !roster.isEmpty { players = roster }
             case let .lobbySettings(r): rounds = r
             case .startGame:
-                router.path.append(.game(code: code, role: role ))
+                router.path.append(.game(code: code, role: role, me: playerId))
             default:
                 break
             }
