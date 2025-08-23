@@ -1,9 +1,6 @@
 import SwiftUI
 import Combine
 
-/// Lobby screen on iPhone (host or player).
-/// - Connects to WS when shown
-/// - Reacts to StartGame by navigating to .game
 struct LobbyWaitView: View {
     @EnvironmentObject var router: AppRouter
     @EnvironmentObject var ws: WSClient
@@ -15,7 +12,8 @@ struct LobbyWaitView: View {
     let displayName: String
 
     @State private var rounds: Int = 3
-    @State private var players: [String] = []
+    @State private var players: [WSPlayerBrief] = []
+    @State private var printedOnce = false
 
     var body: some View {
         VStack(spacing: 16) {
@@ -38,10 +36,10 @@ struct LobbyWaitView: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("Players").font(.headline)
-                ForEach(players, id: \.self) { name in
+                ForEach(players, id: \.playerId) { p in
                     HStack {
                         Circle().fill(Color.green).frame(width: 10, height: 10)
-                        Text(name)
+                        Text(p.displayName)
                     }
                 }
             }
@@ -50,24 +48,29 @@ struct LobbyWaitView: View {
         }
         .padding()
         .onAppear {
-            // Connect WS and say Hello. Use the same baseURL the REST client is using.
             ws.connect(baseURL: api.baseURL,
                        code: code.rawValue,
                        playerId: playerId,
                        displayName: displayName,
                        role: role.rawValue)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .wsInbound)) { note in
+        .onReceive(NotificationCenter.default.publisher(for: .wsInbound).receive(on: RunLoop.main)) { note in
             guard let data = note.object as? Data,
                   let msg = WSInbound.decode(data) else { return }
 
+            if !printedOnce {
+                printedOnce = true
+                if let s = String(data: data, encoding: .utf8) {
+                    print("WS inbound first message:", s)
+                }
+            }
+
             switch msg {
-            case let .playerJoined(_, name):
-                if !players.contains(name) { players.append(name) }
-            case let .lobbySettings(r):
-                rounds = r
+            case let .playerJoined(_, _, roster):
+                if !roster.isEmpty { players = roster }
+            case let .lobbySettings(r): rounds = r
             case .startGame:
-                router.path.append(.game(code: code, role: role))
+                router.path.append(.game(code: code, role: role ))
             default:
                 break
             }

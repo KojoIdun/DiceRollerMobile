@@ -1,20 +1,33 @@
 import Foundation
 import Combine
 
-/// Holds the final scoreboard pushed by the server.
+/// View-model for the Winner screen.
+/// Aligns with server payloads defined in `WSMessage.swift` (WSScoreLine, StartGame, GameOver, etc.)
 final class WinnerViewModel: ObservableObject {
-    @Published var scores: [WSInbound.ScoreLine] = []
 
-    private var bag = Set<AnyCancellable>()
+    /// Raw scores as sent by the server at GameOver.
+    @Published var scores: [WSScoreLine] = []
 
-    init() {
-        NotificationCenter.default.publisher(for: .wsInbound)
-            .compactMap { $0.object as? Data }
-            .compactMap(WSInbound.decode)
-            .sink { [weak self] msg in
-                guard case let .gameOver(scores) = msg else { return }
-                self?.scores = scores
-            }
-            .store(in: &bag)
+    /// Convenience: tuples for simple lists (id, name, total), already ranked DESC.
+    var rankedTuples: [(UUID, String, Int)] {
+        scores
+            .sorted { $0.total > $1.total }
+            .map { ($0.playerId, $0.name, $0.total) }
+    }
+
+    /// Call this from your WS handler when a message arrives.
+    func applyInbound(_ msg: WSInbound) {
+        switch msg {
+        case .gameOver(let lines):
+            // Server already provides name + total in WSScoreLine
+            self.scores = lines.sorted { $0.total > $1.total }
+        default:
+            break
+        }
+    }
+
+    // Optional helper if you prefer setting directly from decoded data.
+    func setScores(_ lines: [WSScoreLine]) {
+        self.scores = lines.sorted { $0.total > $1.total }
     }
 }

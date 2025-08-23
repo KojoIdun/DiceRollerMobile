@@ -1,31 +1,30 @@
-//
-//  JoinedView.swift
-//  DiceRollerMobile
-//
-//  Created by Kojo  on 8/23/25.
-//
-
 import SwiftUI
 
 struct JoinedView: View {
+    @EnvironmentObject var router: AppRouter
+    @EnvironmentObject var playerStore: PlayerStore
+
     let role: JoinRole
     let code: SessionCode
     let playerId: UUID
 
     var body: some View {
         VStack(spacing: 16) {
-            Text(role == .host ? "Hosting…" : "Joined Game")
+            Text("Joined \(code.rawValue)")
                 .font(.title2).bold()
-
-            Text("Code: \(code.value)")
+            Text(role == .host ? "You are the host" : "Waiting room")
                 .foregroundStyle(.secondary)
-
-            Text("Player ID: \(playerId.uuidString.prefix(8))…")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-
-            Spacer()
+            ProgressView().padding(.top, 8)
         }
-        .padding(24)
+        .padding()
+        .onAppear {
+            let trimmed = playerStore.lastUsedName?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let display = (trimmed?.isEmpty == false) ? trimmed! : "Player"
+
+            router.path.append(.lobby(code: code,
+                                      role: role,
+                                      me: playerId,
+                                      displayName: display))
+        }
     }
 }

@@ -1,24 +1,18 @@
-//
-//  PlayerStore.swift
-//  DiceRollerMobile
-//
-//  Created by Kojo  on 8/22/25.
-//
-
-
-import SwiftUI
-import Combine
 import Foundation
+import Combine
 
-
+/// Stores the last-used player name for convenience across app launches.
 final class PlayerStore: ObservableObject {
-    private let key = "lastPlayerName"
+    @Published var lastUsedName: String?
 
-    @Published var lastPlayerName: String? {
-        didSet { UserDefaults.standard.set(lastPlayerName, forKey: key) }
-    }
+    private let key = "lastUsedName"
 
     init() {
-        lastPlayerName = UserDefaults.standard.string(forKey: key)
+        self.lastUsedName = UserDefaults.standard.string(forKey: key)
+    }
+
+    func set(name: String) {
+        self.lastUsedName = name
+        UserDefaults.standard.set(name, forKey: key)
     }
 }
