@@ -1,3 +1,11 @@
+//
+//  DiceSceneView.swift
+//  DiceRollerMobile
+//
+//  Created by Kojo  on 8/23/25.
+//
+
+
 import SwiftUI
 import SceneKit
 

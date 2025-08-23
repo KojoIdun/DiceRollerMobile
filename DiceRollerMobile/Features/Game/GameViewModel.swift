@@ -1,67 +1,115 @@
-//
-//  GameViewModel.swift
-//  DiceRollerMobile
-//
-//  Created by Kojo  on 8/23/25.
-//
-
-
 import Foundation
 import Combine
 
-@MainActor
+/// Game state for the iPhone view.
+/// Listens to WS inbound messages and exposes simple UI flags/values.
 final class GameViewModel: ObservableObject {
-    @Published var isMyTurn: Bool = false
-    @Published var countdown: Int = 0
-    @Published var isRolling: Bool = false
-    @Published var rolledValue: Int? = nil
-
-    private let timer = CountdownTimer()
-    private let shaker = ShakeDetector()
-    private var bag = Set<AnyCancellable>()
-
+    // Identity/context
     let me: UUID
     let role: JoinRole
     let code: SessionCode
-    let ws: WSClient
+    private let ws: WSClient
+
+    // UI state
+    @Published var isMyTurn: Bool = false
+    @Published var isRolling: Bool = false
+    @Published var countdown: Int = 0
+    @Published var rolledValue: Int? = nil
+
+    // Turn info from server
+    private var currentRound: Int = 0
+    private var currentTurn: Int = 0
+
+    private var bag = Set<AnyCancellable>()
+    private var timer: Timer?
 
     init(me: UUID, role: JoinRole, code: SessionCode, ws: WSClient) {
-        self.me = me; self.role = role; self.code = code; self.ws = ws
+        self.me = me
+        self.role = role
+        self.code = code
+        self.ws = ws
+
         NotificationCenter.default.publisher(for: .wsInbound)
-            .sink { [weak self] note in
-                guard let self, let data = note.object as? Data, let msg = WSInbound.decode(data) else { return }
-                switch msg {
-                case .yourTurn(let pid, _, _):
-                    let mine = (pid == self.me)
-                    self.isMyTurn = mine
-                    if mine {
-                        self.rolledValue = nil
-                        self.isRolling = true
-                        self.countdown = 15
-                        self.timer.onTick = { [weak self] v in self?.countdown = v }
-                        self.timer.onDone = { [weak self] in self?.isRolling = false }
-                        self.timer.start(seconds: 15)
-                        self.shaker.onShake = { [weak self] in
-                            guard let self else { return }
-                            self.ws.send(.rollStart(playerId: self.me))
-                        }
-                        self.shaker.start()
-                    } else {
-                        self.isMyTurn = false
-                        self.isRolling = false
-                        self.shaker.stop()
-                        self.timer.cancel()
-                    }
-                case .rollResult(let pid, let value, _, _):
-                    if pid == self.me { self.rolledValue = value }
-                    self.isRolling = false
-                    self.shaker.stop()
-                    self.timer.cancel()
-                case .gameOver:
-                    // UI will navigate from upper level when received
-                    break
-                default: break
-                }
-            }.store(in: &bag)
+            .compactMap { $0.object as? Data }
+            .compactMap(WSInbound.decode)
+            .sink { [weak self] msg in
+                self?.handle(msg)
+            }
+            .store(in: &bag)
+    }
+
+    deinit {
+        timer?.invalidate()
+    }
+
+    // MARK: - Inbound handling
+
+    private func handle(_ msg: WSInbound) {
+        switch msg {
+        case let .yourTurn(playerId, round, turn):
+            currentRound = round
+            currentTurn = turn
+            rolledValue = nil
+            isMyTurn = (playerId == me)
+
+            if isMyTurn {
+                // Begin "rolling" state and show a 15s countdown.
+                startCountdown(seconds: 15)
+            } else {
+                stopCountdown()
+                isRolling = false
+            }
+
+        case let .rollResult(playerId, value, _, _):
+            if playerId == me {
+                rolledValue = value
+                isRolling = false
+                isMyTurn = false
+                stopCountdown()
+            }
+
+        case .gameOver:
+            // Navigation to Winner is handled in GameView via onReceive.
+            stopCountdown()
+
+        default:
+            break
+        }
+    }
+
+    // MARK: - Outbound actions
+
+    /// Call this when the user shakes the phone (only valid during their turn).
+    func sendRollStart() {
+        guard isMyTurn else { return }
+        // Now includes required round & turn
+        ws.send(.rollStart(playerId: me, round: currentRound, turn: currentTurn))
+        // Keep spinning until we receive RollResult
+        isRolling = true
+    }
+
+    // MARK: - Countdown
+
+    private func startCountdown(seconds: Int) {
+        timer?.invalidate()
+        countdown = seconds
+        isRolling = true
+
+        timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] t in
+            guard let self else { return }
+            if self.countdown <= 0 {
+                t.invalidate()
+                // If player never shook, still keep waiting for server decision;
+                // you might want to auto-send a roll here. For now do nothing.
+            } else {
+                self.countdown -= 1
+            }
+        }
+    }
+
+    private func stopCountdown() {
+        timer?.invalidate()
+        timer = nil
+        countdown = 0
     }
 }

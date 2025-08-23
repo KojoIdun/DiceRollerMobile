@@ -1,15 +1,6 @@
-//
-//  JoinFormViewModel.swift
-//  DiceRollerMobile
-//
-//  Created by Kojo  on 8/22/25.
-//
-
-
-import SwiftUI
-import Combine
 import Foundation
-
+import Combine
+import SwiftUI
 
 @MainActor
 final class JoinFormViewModel: ObservableObject {
@@ -17,9 +8,7 @@ final class JoinFormViewModel: ObservableObject {
     @Published var isSubmitting: Bool = false
     @Published var errorMessage: String? = nil
 
-    var isGoEnabled: Bool {
-        NameValidator.isValid(nameText)
-    }
+    var isGoEnabled: Bool { NameValidator.isValid(nameText) }
 
     func prefill(from store: PlayerStore) {
         if let last = store.lastPlayerName, !last.isEmpty {
@@ -37,11 +26,28 @@ final class JoinFormViewModel: ObservableObject {
         isSubmitting = true
         defer { isSubmitting = false }
 
-        // For now, just save the name. Networking to join will be added next step.
-        playerStore.lastPlayerName = nameText.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        // TODO: When ready, call api.joinHost / api.joinPlayer
-        // Navigate to lobby (will implement later)
-        // router.path.append(Route.lobby(...))
+        let trimmed = nameText.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            switch role {
+            case .host:
+                let res = try await api.joinHost(code: code, playerName: trimmed)
+                if res.accepted, let id = res.playerId {
+                    playerStore.lastPlayerName = trimmed
+                    router.path.append(Route.joined(role: .host, code: code, playerId: id))
+                } else {
+                    errorMessage = res.reason ?? "Join as host failed."
+                }
+            case .player:
+                let res = try await api.joinPlayer(code: code, playerName: trimmed)
+                if res.accepted, let id = res.playerId {
+                    playerStore.lastPlayerName = trimmed
+                    router.path.append(Route.joined(role: .player, code: code, playerId: id))
+                } else {
+                    errorMessage = res.reason ?? "Join as player failed."
+                }
+            }
+        } catch {
+            errorMessage = "Network error: \(error.localizedDescription)"
+        }
     }
 }

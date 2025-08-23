@@ -1,33 +1,52 @@
 import SwiftUI
 
+/// Winner screen on iPhone.
+/// No outbound `exit` WS is sent (that case isn't in WSOutbound).
+/// Exit resets to Start. Play Again simply returns to the start for now.
 struct WinnerView: View {
     @EnvironmentObject var router: AppRouter
-    @EnvironmentObject var ws: WSClient
-    @StateObject var vm = WinnerViewModel()
+    @StateObject private var vm = WinnerViewModel()
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text("Winner").font(.title).bold()
-            if let top = vm.scores.sorted(by: { $0.2 > $1.2 }).first {
-                Text(top.1).font(.largeTitle).bold()
+        VStack(spacing: 16) {
+            Text("Results").font(.largeTitle).bold()
+
+            if vm.scores.isEmpty {
+                Text("Waiting for results…").foregroundStyle(.secondary)
+            } else {
+                List {
+                    ForEach(vm.scores.indices, id: \.self) { i in
+                        let line = vm.scores[i]
+                        HStack {
+                            Text("#\(i + 1)")
+                                .font(.headline)
+                                .frame(width: 36, alignment: .leading)
+                            Text(line.name)
+                                .font(i == 0 ? .title3.bold() : .body)
+                            Spacer()
+                            Text("\(line.total)")
+                                .font(.headline)
+                                .monospacedDigit()
+                        }
+                    }
+                }
+                .listStyle(.plain)
             }
-            List(vm.scores.sorted(by: { $0.2 > $1.2 }), id: \.0) { row in
-                Text("\(row.1) — \(row.2)")
-            }
-            HStack {
+
+            HStack(spacing: 16) {
                 Button("Exit") {
-                    ws.send(.exit)
-                    router.path = []
+                    // Back to start screen
+                    router.resetToStart()
                 }
                 .buttonStyle(.bordered)
 
                 Button("Play Again") {
-                    ws.send(.playAgain)
-                    // go back to lobby wait
-                    router.path.removeAll(where: { _ in true })
+                    // Minimal behavior: also reset to Start, user can re-join same/new code.
+                    router.resetToStart()
                 }
                 .buttonStyle(.borderedProminent)
             }
+            .padding(.top, 8)
         }
         .padding()
     }

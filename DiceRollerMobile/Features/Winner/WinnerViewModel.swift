@@ -1,17 +1,20 @@
 import Foundation
 import Combine
 
-@MainActor
+/// Holds the final scoreboard pushed by the server.
 final class WinnerViewModel: ObservableObject {
-    @Published var scores: [(UUID,String,Int)] = []
+    @Published var scores: [WSInbound.ScoreLine] = []
 
     private var bag = Set<AnyCancellable>()
 
     init() {
         NotificationCenter.default.publisher(for: .wsInbound)
-            .sink { [weak self] note in
-                guard let data = note.object as? Data, let msg = WSInbound.decode(data) else { return }
-                if case .gameOver(let s) = msg { self?.scores = s }
-            }.store(in: &bag)
+            .compactMap { $0.object as? Data }
+            .compactMap(WSInbound.decode)
+            .sink { [weak self] msg in
+                guard case let .gameOver(scores) = msg else { return }
+                self?.scores = scores
+            }
+            .store(in: &bag)
     }
 }

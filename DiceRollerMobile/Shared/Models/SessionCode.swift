@@ -5,11 +5,9 @@
 //  Created by Kojo  on 8/22/25.
 //
 
-
 import SwiftUI
 import Combine
 import Foundation
-
 
 struct SessionCode: Codable, Hashable {
     let value: String
@@ -25,6 +23,9 @@ struct SessionCode: Codable, Hashable {
             .joined()
         self.value = String(s.prefix(5))
     }
+
+    /// Convenience for callers that expect `rawValue`
+    var rawValue: String { value }
 
     var isValid: Bool { value.count == 5 }
 

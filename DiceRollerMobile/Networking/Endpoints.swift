@@ -12,7 +12,12 @@ import Foundation
 
 
 enum Endpoints {
-    static let hostStatus = "/host/status"   // GET ?code=ABCDE -> { hasHost: Bool }
-    static let joinHost   = "/joinHost"      // POST { code, playerName } -> { ... }
-    static let joinPlayer = "/joinPlayer"    // POST { code, playerName } -> { ... }
+    static let hostStatus = "/host/status"
+    static let joinHost   = "/joinHost"
+    static let joinPlayer = "/joinPlayer"
+
+    static let lobbySettings = "/lobby/settings" // PUT ?code&rounds
+    static let startGame     = "/game/start"     // POST ?code
+
+    static func wsSession(_ code: String) -> String { "/ws/session/\(code)" }
 }
