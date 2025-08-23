@@ -33,9 +33,10 @@ struct GameView: View {
         .onReceive(NotificationCenter.default.publisher(for: .wsInbound)) { note in
             guard let data = note.object as? Data,
                   let msg = WSInbound.decode(data) else { return }
-            if case .gameOver = msg {
+            if case let .gameOver(lines) = msg {
+                let tuples = lines.map { ($0.playerId, $0.name, $0.total) }
                 // 👇 Qualify the enum so the compiler knows it's `Route`
-                router.path.append(Route.winner(code: vm.code, role: vm.role))
+                router.path.append(Route.winner(code: vm.code, role: vm.role, results: tuples))
             }
         }
     }

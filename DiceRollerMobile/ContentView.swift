@@ -36,8 +36,8 @@ struct ContentView: View {
                             .environmentObject(api)
                             .environmentObject(ws)
 
-                    case .game(let code, let role):
-                        GameView(role: role, code: code, ws: ws)
+                    case .game(let code, let role, let me):
+                        GameView(me: me, role: role, code: code, ws: ws)
                             .environmentObject(router)
                             .environmentObject(api)
 

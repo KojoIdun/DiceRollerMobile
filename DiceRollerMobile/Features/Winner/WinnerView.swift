@@ -1,11 +1,17 @@
 import SwiftUI
+import Foundation
 
 /// Winner screen on iPhone.
 /// No outbound `exit` WS is sent (that case isn't in WSOutbound).
 /// Exit resets to Start. Play Again simply returns to the start for now.
 struct WinnerView: View {
     @EnvironmentObject var router: AppRouter
-    @StateObject private var vm = WinnerViewModel()
+    @StateObject private var vm: WinnerViewModel
+
+    init(code: SessionCode, role: JoinRole, results: [(UUID, String, Int)]) {
+        let lines = results.map { WSScoreLine(playerId: $0.0, name: $0.1, total: $0.2) }
+        _vm = StateObject(wrappedValue: WinnerViewModel(initialScores: lines))
+    }
 
     var body: some View {
         VStack(spacing: 16) {
